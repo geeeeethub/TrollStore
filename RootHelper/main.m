@@ -700,13 +700,10 @@ int signApp(NSString* appPath)
 #else
 			// Since TrollStore Lite adhoc signs stuff, this means that on PMAP_CS devices, it will run with "PMAP_CS_IN_LOADED_TRUST_CACHE" trust level
 			// We need to overwrite it so that the app runs as expected (Dopamine 2.1.5+ feature)
-			// NOTE (iOS 27): do NOT stamp jb.pmap_cs.custom_trust here. On iOS 27 AMFI SIGKILLs
-			// ad-hoc apps carrying that non-platform entitlement before main() runs.
-			if (isOSVersionAtLeast(27)) {
-				[entitlementsToUse removeObjectForKey:@"jb.pmap_cs.custom_trust"];
-			} else {
-				entitlementsToUse[@"jb.pmap_cs.custom_trust"] = @"PMAP_CS_APP_STORE";
-			}
+			// Keep stamping jb.pmap_cs.custom_trust on iOS 27 too: Dopamine still applies the
+			// requested trust level there, and apps launched without it run as platform binaries
+			// and crash. (Earlier removal on iOS 27 was incorrect.)
+			entitlementsToUse[@"jb.pmap_cs.custom_trust"] = @"PMAP_CS_APP_STORE";
 #endif
 
 			int r = signAdhoc(bundleMainExecutablePath, entitlementsToUse);
