@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             make git curl ca-certificates xz-utils zip unzip \
-            pkg-config libssl-dev libarchive-dev
+            pkg-config libssl-dev libplist-dev libarchive-dev
 
       - name: Install Theos, iOS toolchain, ldid and iOS 16.5 SDK
         run: |
@@ -42,15 +42,18 @@ jobs:
             | tar -xJ -C "$THEOS/toolchain/"
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
 
-          curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_${ARCH}" \
-            -o /tmp/ldid
-          chmod +x /tmp/ldid
-          sudo mv /tmp/ldid /usr/local/bin/ldid
-
           mkdir -p "$THEOS/sdks"
           curl -fsSL "https://github.com/theos/sdks/releases/download/master-d9004f4/iPhoneOS16.5.sdk.tar.xz" \
             -o /tmp/iPhoneOS16.5.sdk.tar.xz
           tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "$THEOS/sdks"
+
+      - name: Build patched ldid
+        run: |
+          git clone --depth 1 --branch v2.1.5-procursus8 https://github.com/ProcursusTeam/ldid.git /tmp/ldid-src
+          git -C /tmp/ldid-src apply "$GITHUB_WORKSPACE/scripts/ldid-bundle-flags.patch"
+          make -C /tmp/ldid-src -j"$(nproc)"
+          sudo install -m755 /tmp/ldid-src/ldid /usr/local/bin/ldid
+          ldid -h >/dev/null 2>&1 || true
 
       - name: Stage libarchive headers for cross-compile
         run: |

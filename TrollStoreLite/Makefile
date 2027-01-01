@@ -21,3 +21,10 @@ TrollStoreLite_CFLAGS = -fobjc-arc -I../Shared $(ARCHIVE_CFLAGS) -DTROLLSTORE_LI
 TrollStoreLite_CODESIGN_FLAGS = -Cadhoc -Sentitlements.plist
 
 include $(THEOS_MAKE_PATH)/application.mk
+
+# Sign the complete staged application bundle so that Info.plist and resources are sealed.
+# -M preserves the per-file entitlements already present on trollstorehelper.
+# CI uses an ldid build patched to propagate -Cadhoc into bundle signing (scripts/ldid-bundle-flags.patch).
+before-package::
+	@$(ECHO_NOTHING)$(THEOS_BIN_PATH)/convert_xml_plist.sh -D "$(THEOS_STAGING_DIR)"$(ECHO_END)
+	@$(ECHO_NOTHING)$(TARGET_CODESIGN) -Cadhoc -M -S"$(CURDIR)/entitlements.plist" "$(THEOS_STAGING_DIR)/Applications/TrollStoreLite.app"$(ECHO_END)
