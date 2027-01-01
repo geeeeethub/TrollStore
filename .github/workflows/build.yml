@@ -52,6 +52,12 @@ jobs:
             -o /tmp/iPhoneOS16.5.sdk.tar.xz
           tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "$THEOS/sdks"
 
+      - name: Stage libarchive headers for cross-compile
+        run: |
+          mkdir -p "$RUNNER_TEMP/libarchive-include"
+          cp /usr/include/archive.h /usr/include/archive_entry.h "$RUNNER_TEMP/libarchive-include/"
+          echo "ARCHIVE_INCLUDE_DIR=$RUNNER_TEMP/libarchive-include" >> "$GITHUB_ENV"
+
       - name: Build TrollStore Lite
         run: make make_trollstore_lite
 

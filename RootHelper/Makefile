@@ -8,11 +8,12 @@ HELPER_NAME = trollstorehelper
 TARGET_CODESIGN = ../Exploits/fastPathSign/fastPathSign
 endif
 
+ifeq ($(origin ARCHIVE_INCLUDE_DIR), undefined)
 ifeq ($(shell uname -s),Darwin)
 ARCHIVE_INCLUDE_DIR := $(shell brew --prefix)/opt/libarchive/include
-else
-ARCHIVE_INCLUDE_DIR := $(shell pkg-config --variable=includedir libarchive 2>/dev/null || echo /usr/include)
 endif
+endif
+ARCHIVE_CFLAGS := $(if $(ARCHIVE_INCLUDE_DIR),-I$(ARCHIVE_INCLUDE_DIR))
 
 include $(THEOS)/makefiles/common.mk
 
@@ -28,7 +29,7 @@ else
 $(HELPER_NAME)_CODESIGN_FLAGS = -Sentitlements.plist
 endif
  
-$(HELPER_NAME)_CFLAGS = -fobjc-arc -I../Shared $(shell pkg-config --cflags libcrypto) -I../ChOma/src -I../Exploits/fastPathSign/src -I$(ARCHIVE_INCLUDE_DIR)
+$(HELPER_NAME)_CFLAGS = -fobjc-arc -I../Shared $(shell pkg-config --cflags libcrypto) -I../ChOma/src -I../Exploits/fastPathSign/src $(ARCHIVE_CFLAGS)
 
 $(HELPER_NAME)_INSTALL_PATH = /usr/local/bin
 $(HELPER_NAME)_LIBRARIES = archive
