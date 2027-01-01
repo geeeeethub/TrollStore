@@ -254,6 +254,11 @@ BOOL isLdidInstalled(void)
 
 NSString *getLdidPath(void)
 {
+	// iOS 27 rootless: prefer the literal rootless path, JBROOT_PATH has been observed
+	// resolving without the /var/jb prefix on iOS 27.
+	if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/jb/usr/bin/ldid"]) return @"/var/jb/usr/bin/ldid";
+	NSString* bundledLdid = [trollStoreAppPath() stringByAppendingPathComponent:@"ldid"];
+	if (bundledLdid && [[NSFileManager defaultManager] fileExistsAtPath:bundledLdid]) return bundledLdid;
 	return JBROOT_PATH(@"/usr/bin/ldid");
 }
 
@@ -695,7 +700,13 @@ int signApp(NSString* appPath)
 #else
 			// Since TrollStore Lite adhoc signs stuff, this means that on PMAP_CS devices, it will run with "PMAP_CS_IN_LOADED_TRUST_CACHE" trust level
 			// We need to overwrite it so that the app runs as expected (Dopamine 2.1.5+ feature)
-			entitlementsToUse[@"jb.pmap_cs.custom_trust"] = @"PMAP_CS_APP_STORE";
+			// NOTE (iOS 27): do NOT stamp jb.pmap_cs.custom_trust here. On iOS 27 AMFI SIGKILLs
+			// ad-hoc apps carrying that non-platform entitlement before main() runs.
+			if (@available(iOS 27, *)) {
+				[entitlementsToUse removeObjectForKey:@"jb.pmap_cs.custom_trust"];
+			} else {
+				entitlementsToUse[@"jb.pmap_cs.custom_trust"] = @"PMAP_CS_APP_STORE";
+			}
 #endif
 
 			int r = signAdhoc(bundleMainExecutablePath, entitlementsToUse);

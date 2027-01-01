@@ -1,9 +1,22 @@
 #import "TSAppInfo.h"
 #import "TSCommonTCCServiceNames.h"
 #import <TSUtil.h>
+#import <dlfcn.h>
 
-extern CGImageRef LICreateIconForImage(CGImageRef image, int variant, int precomposed);
+typedef CGImageRef (*LICreateIconForImageFn)(CGImageRef image, int variant, int precomposed);
 extern UIImage* imageWithSize(UIImage* image, CGSize size);
+
+// Resolve the private MobileIcons symbol at runtime so the app does not hard-link
+// it and cannot crash at launch if it is missing on newer iOS versions.
+static LICreateIconForImageFn getLICreateIconForImage(void)
+{
+	static LICreateIconForImageFn fn = NULL;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		fn = (LICreateIconForImageFn)dlsym(RTLD_DEFAULT, "LICreateIconForImage");
+	});
+	return fn;
+}
 
 @implementation TSAppInfo
 
@@ -351,8 +364,18 @@ extern UIImage* imageWithSize(UIImage* image, CGSize size);
 		imageVariant = 4;
 	}
 
-	CGImageRef liIcon = LICreateIconForImage([[self iconForSize:CGSizeMake(29,29)] CGImage], imageVariant, 0);
-	_cachedPreviewIcon = [[UIImage alloc] initWithCGImage:liIcon scale:screenScale orientation:0];;
+	LICreateIconForImageFn createIcon = getLICreateIconForImage();
+	UIImage* sourceIcon = [self iconForSize:CGSizeMake(29,29)];
+	if(!createIcon || !sourceIcon) return nil;
+	@try {
+		CGImageRef liIcon = createIcon(sourceIcon.CGImage, imageVariant, 0);
+		if(liIcon) {
+			_cachedPreviewIcon = [[UIImage alloc] initWithCGImage:liIcon scale:screenScale orientation:0];
+			CGImageRelease(liIcon);
+		}
+	} @catch(NSException* e) {
+		NSLog(@"loadPreviewIcon failed: %@", e);
+	}
 	return nil;
 }
 

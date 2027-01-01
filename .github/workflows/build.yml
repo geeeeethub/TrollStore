@@ -1,0 +1,65 @@
+name: Build TrollStore Lite (Linux)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build TrollStore Lite
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            make git curl ca-certificates xz-utils zip unzip \
+            pkg-config libssl-dev libarchive-dev
+
+      - name: Install Theos, iOS toolchain, ldid and iOS 16.5 SDK
+        run: |
+          ARCH="$(uname -m)"
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+
+          mkdir -p "$THEOS/toolchain"
+          curl -fsSL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" \
+            | tar -xJ -C "$THEOS/toolchain/"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+
+          curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_${ARCH}" \
+            -o /tmp/ldid
+          chmod +x /tmp/ldid
+          sudo mv /tmp/ldid /usr/local/bin/ldid
+
+          mkdir -p "$THEOS/sdks"
+          curl -fsSL "https://github.com/theos/sdks/releases/download/master-d9004f4/iPhoneOS16.5.sdk.tar.xz" \
+            -o /tmp/iPhoneOS16.5.sdk.tar.xz
+          tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "$THEOS/sdks"
+
+      - name: Build TrollStore Lite
+        run: make make_trollstore_lite
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollStoreLite-packages
+          if-no-files-found: error
+          path: |
+            TrollStoreLite/packages/*.deb
+            packages/*.deb

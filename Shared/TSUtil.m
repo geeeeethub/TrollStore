@@ -5,11 +5,12 @@
 #import <sys/sysctl.h>
 #import <mach-o/dyld.h>
 #import <libroot.h>
+#import <dlfcn.h>
 
 static EXPLOIT_TYPE gPlatformVulnerabilities;
 
-void* _CTServerConnectionCreate(CFAllocatorRef, void *, void *);
-int64_t _CTServerConnectionSetCellularUsagePolicy(CFTypeRef* ct, NSString* identifier, NSDictionary* policies);
+typedef void* (*CTServerConnectionCreateFn)(CFAllocatorRef, void *, void *);
+typedef int64_t (*CTServerConnectionSetCellularUsagePolicyFn)(CFTypeRef* ct, NSString* identifier, NSDictionary* policies);
 
 #define POSIX_SPAWN_PERSONA_FLAGS_OVERRIDE 1
 extern int posix_spawnattr_set_persona_np(const posix_spawnattr_t* __restrict, uid_t, uint32_t);
@@ -18,9 +19,23 @@ extern int posix_spawnattr_set_persona_gid_np(const posix_spawnattr_t* __restric
 
 void chineseWifiFixup(void)
 {
-	_CTServerConnectionSetCellularUsagePolicy(
-		_CTServerConnectionCreate(kCFAllocatorDefault, NULL, NULL),
-		NSBundle.mainBundle.bundleIdentifier,
+	// iOS 27: resolve CoreTelephony symbols at runtime instead of linking them directly.
+	// If the framework or its private symbols are missing, this becomes a safe no-op
+	// instead of crashing the app in dyld before main() runs.
+	static CTServerConnectionCreateFn createFn = NULL;
+	static CTServerConnectionSetCellularUsagePolicyFn setPolicyFn = NULL;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		void* lib = dlopen("/System/Library/Frameworks/CoreTelephony.framework/CoreTelephony", RTLD_LAZY | RTLD_LOCAL);
+		if (lib) {
+			createFn = (CTServerConnectionCreateFn)dlsym(lib, "_CTServerConnectionCreate");
+			setPolicyFn = (CTServerConnectionSetCellularUsagePolicyFn)dlsym(lib, "_CTServerConnectionSetCellularUsagePolicy");
+		}
+	});
+	if (!createFn || !setPolicyFn) return;
+	void* conn = createFn(kCFAllocatorDefault, NULL, NULL);
+	if (!conn) return;
+	setPolicyFn(conn, NSBundle.mainBundle.bundleIdentifier,
 		@{
 			@"kCTCellularDataUsagePolicy" : @"kCTCellularDataUsagePolicyAlwaysAllow",
 			@"kCTWiFiDataUsagePolicy" : @"kCTCellularDataUsagePolicyAlwaysAllow"
@@ -416,7 +431,24 @@ NSString* trollStorePath()
 
 NSString* trollStoreAppPath()
 {
+#ifdef TROLLSTORE_LITE
+	// iOS 27 rootless: resolve the Lite app directly, since MCMAppContainer may not
+	// return a bundle container for a rootless system app.
+	NSString* rootlessApp = @"/var/jb/Applications/TrollStoreLite.app";
+	if ([[NSFileManager defaultManager] fileExistsAtPath:rootlessApp]) return rootlessApp;
+	NSString* jbRootlessApp = JBROOT_PATH(@"/Applications/TrollStoreLite.app");
+	if (jbRootlessApp && [[NSFileManager defaultManager] fileExistsAtPath:jbRootlessApp]) return jbRootlessApp;
+	NSString* mainBundlePath = NSBundle.mainBundle.bundlePath;
+	if (mainBundlePath.length && [mainBundlePath.pathExtension isEqualToString:@"app"] && [mainBundlePath.lastPathComponent containsString:@"TrollStore"]) return mainBundlePath;
+	NSString* containerPath = trollStorePath();
+	if (containerPath) {
+		NSString* liteApp = [containerPath stringByAppendingPathComponent:@"TrollStoreLite.app"];
+		if ([[NSFileManager defaultManager] fileExistsAtPath:liteApp]) return liteApp;
+	}
+	return [containerPath stringByAppendingPathComponent:@"TrollStoreLite.app"];
+#else
 	return [trollStorePath() stringByAppendingPathComponent:@"TrollStore.app"];
+#endif
 }
 
 BOOL isRemovableSystemApp(NSString* appId)
@@ -647,6 +679,16 @@ void determinePlatformVulnerableExploitTypes(void *context) {
     else if(strncmp(os_build, "20H18", 5) <= 0)
     {
         // iOS 14.0 - 16.6.1, 16.7 RC (if CUSTOM_ROOT_CERTIFICATE_V1 not supported)
+        gPlatformVulnerabilities = EXPLOIT_TYPE_CMS_SIGNERINFO_V1;
+    }
+    else if(strncmp(os_build, "23G82", 5) == 0)
+    {
+        // iOS 26.6.1 (23G82)
+        gPlatformVulnerabilities = EXPLOIT_TYPE_CMS_SIGNERINFO_V1;
+    }
+    else if(strncmp(os_build, "24A", 3) >= 0 && strncmp(os_build, "24Z", 3) <= 0)
+    {
+        // iOS 27.x (24A - 24Z)
         gPlatformVulnerabilities = EXPLOIT_TYPE_CMS_SIGNERINFO_V1;
     }
 

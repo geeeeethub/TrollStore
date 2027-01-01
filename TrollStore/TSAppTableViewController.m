@@ -23,7 +23,9 @@ NSInteger iconFormatToUse(void)
 
 UIImage* imageWithSize(UIImage* image, CGSize size)
 {
+	if(!image) return nil;
 	if(CGSizeEqualToSize(image.size, size)) return image;
+	if(size.width <= 0 || size.height <= 0) size = CGSizeMake(60.0, 60.0);
 	UIGraphicsBeginImageContextWithOptions(size, NO, UIScreen.mainScreen.scale);
 	CGRect imageRect = CGRectMake(0.0, 0.0, size.width, size.height);
 	[image drawInRect:imageRect];
@@ -36,6 +38,21 @@ UIImage* imageWithSize(UIImage* image, CGSize size)
 + (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)id format:(NSInteger)format scale:(double)scale;
 @end
 
+// iOS 26/27: guard the private UIKit icon method so a missing/renamed method
+// cannot crash the app during startup (it is used for the placeholder icon
+// inside -init of the Apps tab).
+static UIImage* TSApplicationIconImage(NSString* bundleId)
+{
+	if(!bundleId) return nil;
+	SEL iconSel = NSSelectorFromString(@"_applicationIconImageForBundleIdentifier:format:scale:");
+	if(![[UIImage class] respondsToSelector:iconSel]) return nil;
+	@try {
+		return [UIImage _applicationIconImageForBundleIdentifier:bundleId format:iconFormatToUse() scale:[UIScreen mainScreen].scale];
+	} @catch(NSException* e) {
+		return nil;
+	}
+}
+
 @implementation TSAppTableViewController
 
 - (void)loadAppInfos
@@ -45,9 +62,13 @@ UIImage* imageWithSize(UIImage* image, CGSize size)
 
 	for(NSString* appPath in appPaths)
 	{
-		TSAppInfo* appInfo = [[TSAppInfo alloc] initWithAppBundlePath:appPath];
-		[appInfo sync_loadBasicInfo];
-		[appInfos addObject:appInfo];
+		@try {
+			TSAppInfo* appInfo = [[TSAppInfo alloc] initWithAppBundlePath:appPath];
+			[appInfo sync_loadBasicInfo];
+			if(appInfo) [appInfos addObject:appInfo];
+		} @catch(NSException* e) {
+			NSLog(@"Skipping %@: %@", appPath, e);
+		}
 	}
 
 	if(_searchKey && ![_searchKey isEqualToString:@""])
@@ -76,8 +97,12 @@ UIImage* imageWithSize(UIImage* image, CGSize size)
 	self = [super init];
 	if(self)
 	{
-		[self loadAppInfos];
-		_placeholderIcon = [UIImage _applicationIconImageForBundleIdentifier:@"com.apple.WebSheet" format:iconFormatToUse() scale:[UIScreen mainScreen].scale];
+		@try {
+			[self loadAppInfos];
+		} @catch(NSException* e) {
+			NSLog(@"loadAppInfos failed: %@", e);
+		}
+		_placeholderIcon = TSApplicationIconImage(@"com.apple.WebSheet") ?: [UIImage systemImageNamed:@"square.stack.3d.up.fill"] ?: [UIImage new];
 		_cachedIcons = [NSMutableDictionary new];
 		[[LSApplicationWorkspace defaultWorkspace] addObserver:self];
 	}
@@ -390,8 +415,8 @@ UIImage* imageWithSize(UIImage* image, CGSize size)
 			cell.imageView.image = _placeholderIcon;
 			dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^
 			{
-				UIImage* iconImage = imageWithSize([UIImage _applicationIconImageForBundleIdentifier:appId format:iconFormatToUse() scale:[UIScreen mainScreen].scale], _placeholderIcon.size);
-				_cachedIcons[appId] = iconImage;
+				UIImage* iconImage = imageWithSize(TSApplicationIconImage(appId), _placeholderIcon.size) ?: _placeholderIcon;
+				if(iconImage) _cachedIcons[appId] = iconImage;
 				dispatch_async(dispatch_get_main_queue(), ^{
 					NSIndexPath *curIndexPath = [NSIndexPath indexPathForRow:[_cachedAppInfos indexOfObject:appInfo] inSection:0];
 					UITableViewCell *curCell = [tableView cellForRowAtIndexPath:curIndexPath];

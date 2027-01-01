@@ -50,5 +50,11 @@
 	<true/>
 	<key>com.apple.runningboard.process-state</key>
 	<true/>
+	<key>com.apple.private.coreservices.can-register-install-results</key>
+	<true/>
+	<key>com.apple.private.installcoordinationd.daemon</key>
+	<true/>
+	<key>com.apple.private.coreservices.lsaw</key>
+	<true/>
 </dict>
 </plist>
