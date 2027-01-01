@@ -1,4 +1,5 @@
 @import Foundation;
+#import <TSUtil.h>
 
 #ifndef __XPC_H__
 // Types
@@ -101,7 +102,7 @@ BOOL setDeveloperModeState(xpc_connection_t connection, BOOL enable) {
 
 BOOL checkDeveloperMode(void) {
     // Developer mode does not exist before iOS 16
-    if (@available(iOS 16, *)) {
+    if (isOSVersionAtLeast(16)) {
         xpc_connection_t connection = startConnection();
         if (!connection) {
             NSLog(@"[checkDeveloperMode] failed to start connection");
@@ -117,7 +118,7 @@ BOOL checkDeveloperMode(void) {
 
 BOOL armDeveloperMode(BOOL* alreadyEnabled) {
     // Developer mode does not exist before iOS 16
-    if (@available(iOS 16, *)) {
+    if (isOSVersionAtLeast(16)) {
         xpc_connection_t connection = startConnection();
         if (!connection) {
             NSLog(@"[armDeveloperMode] failed to start connection");

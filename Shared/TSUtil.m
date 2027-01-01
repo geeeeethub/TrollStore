@@ -43,6 +43,12 @@ void chineseWifiFixup(void)
 	);
 }
 
+BOOL isOSVersionAtLeast(NSInteger majorVersion)
+{
+	NSOperatingSystemVersion version = { .majorVersion = majorVersion, .minorVersion = 0, .patchVersion = 0 };
+	return [[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:version];
+}
+
 NSString *getExecutablePath(void)
 {
 	uint32_t len = PATH_MAX;

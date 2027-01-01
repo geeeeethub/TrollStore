@@ -57,7 +57,7 @@ extern NSUserDefaults* trollStoreUserDefaults(void);
 		});
 	//}
 
-	if (@available(iOS 16, *))
+	if (isOSVersionAtLeast(16))
 	{
 		_devModeEnabled = spawnRoot(rootHelperPath(), @[@"check-dev-mode"], nil, nil) == 0;
 	}

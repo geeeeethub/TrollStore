@@ -654,7 +654,7 @@ int signApp(NSString* appPath)
 
 #ifndef TROLLSTORE_LITE
 			// Developer mode does not exist before iOS 16
-			if (@available(iOS 16, *)){
+			if (isOSVersionAtLeast(16)){
 				if (!requiresDevMode) {
 					for (NSString* restrictedEntitlementKey in @[
 						@"get-task-allow", 
@@ -702,7 +702,7 @@ int signApp(NSString* appPath)
 			// We need to overwrite it so that the app runs as expected (Dopamine 2.1.5+ feature)
 			// NOTE (iOS 27): do NOT stamp jb.pmap_cs.custom_trust here. On iOS 27 AMFI SIGKILLs
 			// ad-hoc apps carrying that non-platform entitlement before main() runs.
-			if (@available(iOS 27, *)) {
+			if (isOSVersionAtLeast(27)) {
 				[entitlementsToUse removeObjectForKey:@"jb.pmap_cs.custom_trust"];
 			} else {
 				entitlementsToUse[@"jb.pmap_cs.custom_trust"] = @"PMAP_CS_APP_STORE";

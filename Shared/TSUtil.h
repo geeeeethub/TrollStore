@@ -23,6 +23,7 @@
 #endif
 
 extern void chineseWifiFixup(void);
+extern BOOL isOSVersionAtLeast(NSInteger majorVersion);
 extern NSString *getExecutablePath(void);
 extern BOOL shouldRegisterAsUserByDefault(void);
 extern NSString* rootHelperPath(void);
