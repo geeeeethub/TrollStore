@@ -24,6 +24,10 @@ extern NSUserDefaults* trollStoreUserDefaults();
     NSString* errorDescription = @"Unknown Error";
     switch(code)
     {
+        // Process spawn error
+        case 1:
+        errorDescription = @"Failed to start the root helper (permission denied).";
+        break;
         // IPA install errors
         case 166:
         errorDescription = @"The IPA file does not exist or is not accessible.";

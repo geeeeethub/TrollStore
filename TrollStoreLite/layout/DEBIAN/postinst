@@ -1,0 +1,13 @@
+#!/bin/sh
+# iOS 27 refuses the root persona spawn for non-root apps. Keep the helper
+# setuid-root so the app can still start it as root without a persona.
+for helper in \
+    /var/jb/Applications/TrollStoreLite.app/trollstorehelper \
+    /Applications/TrollStoreLite.app/trollstorehelper
+do
+    if [ -f "$helper" ]; then
+        chown 0:0 "$helper" 2>/dev/null || chown root:wheel "$helper" 2>/dev/null || true
+        chmod 4755 "$helper" 2>/dev/null || true
+    fi
+done
+exit 0

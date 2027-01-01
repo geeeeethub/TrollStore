@@ -1535,6 +1535,14 @@ int MAIN_NAME(int argc, char *argv[], char *envp[])
 	@autoreleasepool {
 		if(argc <= 1) return -1;
 
+		// On iOS 27 the app may start this helper through its setuid bit instead of a
+		// root persona. In that case euid is 0 but uid is still mobile, so fix both.
+		if(geteuid() == 0)
+		{
+			setgid(0);
+			setuid(0);
+		}
+
 		if(getuid() != 0)
 		{
 			NSLog(@"ERROR: trollstorehelper has to be run as root.");

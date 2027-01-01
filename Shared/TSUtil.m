@@ -161,6 +161,16 @@ int spawnRoot(NSString* path, NSArray* args, NSString** stdOut, NSString** stdEr
 	int status = -200;
 	int spawnError = posix_spawn(&task_pid, [path UTF8String], &action, &attr, (char* const*)argsC, NULL);
 	posix_spawnattr_destroy(&attr);
+
+	// iOS 27 can refuse the root persona spawn with EPERM even when the app has
+	// com.apple.private.persona-mgmt. In that case retry without a persona and
+	// let a setuid-root helper raise its own privileges (installed by postinst).
+	if(spawnError != 0)
+	{
+		NSLog(@"persona posix_spawn failed with %d (%s), retrying without persona", spawnError, strerror(spawnError));
+		spawnError = posix_spawn(&task_pid, [path UTF8String], &action, NULL, (char* const*)argsC, NULL);
+	}
+
 	for (NSUInteger i = 0; i < argCount; i++)
 	{
 		free(argsC[i]);
@@ -169,7 +179,11 @@ int spawnRoot(NSString* path, NSArray* args, NSString** stdOut, NSString** stdEr
 	
 	if(spawnError != 0)
 	{
-		NSLog(@"posix_spawn error %d\n", spawnError);
+		NSLog(@"posix_spawn error %d (%s)\n", spawnError, strerror(spawnError));
+		if(stdErr)
+		{
+			*stdErr = [NSString stringWithFormat:@"Failed to start root helper: posix_spawn error %d (%s)", spawnError, strerror(spawnError)];
+		}
 		return spawnError;
 	}
 

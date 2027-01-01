@@ -17,7 +17,7 @@ extern NSUserDefaults* trollStoreUserDefaults(void);
 		dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^
 		{
 			// Install IPA
-			NSString* log;
+			NSString* log = @"";
 			int ret = [[TSApplicationsManager sharedInstance] installIpa:pathToIPA force:force log:&log];
 
 			NSError* error;
